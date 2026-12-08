@@ -15,6 +15,7 @@
   <div class="app">
     <aside class="sidebar">
       <a class="brand" href="#home"><span class="brand-logo">✦</span><span>Мой помощник</span></a>
+      <button class="search-trigger" data-open-search type="button"><span>🔎 Поиск</span><span class="kbd">/</span></button>
       <nav id="nav" class="nav"></nav>
       <div class="sidebar-foot">
         <button class="btn ghost small" id="themeToggle" title="Сменить тему">🌓 Тема</button>
@@ -22,6 +23,7 @@
     </aside>
     <main id="view" class="view" tabindex="-1"></main>
   </div>
+  <button class="search-fab" data-open-search type="button" aria-label="Поиск по сайту">🔎</button>
   <nav id="bottomNav" class="bottom-nav"></nav>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -38,6 +40,7 @@
   <script src="js/guide.js"></script>
   <script src="js/extras.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/search.js"></script>
   <script>App.start();</script>
 </body>
 </html>

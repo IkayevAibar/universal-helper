@@ -7,16 +7,22 @@
   const TABS = [['habits', '🔁 Привычки'], ['water', '💧 Вода'], ['bills', '🧾 Платежи и подписки'], ['dates', '🎂 Даты'], ['split', '🍽 Делим счёт'], ['decide', '🎲 Решалка'],
     ['pomo', '🍅 Помидор'], ['breath', '🫁 Дыхание'], ['pass', '🔐 Пароли'], ['notes', '📝 Заметки'], ['units', '📏 Единицы']];
 
-  function render(el, rest) {
+  const TAB_WORDS = { habits: 'привычки трекер серия', water: 'вода пить стаканы', bills: 'платежи подписки счета коммуналка интернет оплата', dates: 'даты дни рождения годовщины праздники',
+    split: 'делим счёт ресторан чаевые разделить компания', decide: 'решалка монетка случайный выбор кубик', pomo: 'помидор pomodoro таймер фокус работа',
+    breath: 'дыхание успокоиться стресс тревога', pass: 'пароли генератор пароль', notes: 'заметки записки блокнот', units: 'единицы конвертер температура вес длина' };
+
+  // Адрес: #extras/<вкладка>
+  function render(el, rest = []) {
     root = el;
-    if (rest && rest[0] && TABS.some(t => t[0] === rest[0])) tab = rest[0];
+    if (rest[0] && TABS.some(t => t[0] === rest[0])) { tab = rest[0]; Store.set('ex:tab', tab); }
+    App.setHash('extras', tab);
     draw();
   }
   function draw() {
     clearTimers();
     root.innerHTML = `<div class="page-head"><h1>🧰 Мелочи</h1><p>Маленькие штуки, которые экономят время и нервы.</p></div>
       <div class="tabs" id="xtabs">${TABS.map(([k, l]) => `<button class="tab ${tab === k ? 'active' : ''}" data-t="${k}">${l}</button>`).join('')}</div><div id="xbody"></div>`;
-    root.querySelector('#xtabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; Store.set('ex:tab', tab); draw(); } });
+    root.querySelector('#xtabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) App.go('extras', b.dataset.t); });
     const fns = { habits, water, bills, dates, split, decide, pomo, breath, pass, notes, units };
     fns[tab](root.querySelector('#xbody'));
   }
@@ -283,5 +289,6 @@
     el.querySelector('#uV').oninput = calc; el.querySelector('#uF').onchange = calc; calc();
   }
 
-  App.register({ id: 'extras', title: 'Мелочи', icon: '🧰', render, destroy: clearTimers });
+  App.register({ id: 'extras', title: 'Мелочи', icon: '🧰', render, update: render, destroy: clearTimers,
+    search: () => TABS.map(([k, l]) => ({ title: l, path: ['extras', k], words: TAB_WORDS[k] })) });
 })();

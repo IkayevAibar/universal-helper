@@ -21,7 +21,16 @@
     return { r, missing, optHave, missTools };
   }
 
-  function render(el) { root = el; draw(); }
+  let focus = null; // рецепт, открытый по ссылке #recipes/<название>
+  const unfocus = () => { if (focus) { focus = null; App.setHash('recipes'); } };
+
+  function render(el, rest = []) {
+    root = el;
+    focus = rest[0] && RECIPES.find(r => r.n === rest[0]) ? rest[0] : null;
+    if (!focus) App.setHash('recipes');
+    draw();
+    if (focus) { root.querySelector('#recList details')?.setAttribute('open', ''); root.querySelector('#recList')?.scrollIntoView({ block: 'start' }); }
+  }
 
   function ingChips(items) {
     return items.map(i => `<button class="chip ${have.has(i) ? 'on' : ''}" data-i="${esc(i)}">${esc(i)}</button>`).join('');
@@ -106,10 +115,10 @@
     root.querySelector('#clearHave').addEventListener('click', () => { if (!have.size || confirm('Снять отметки со всех продуктов?')) { have.clear(); saveHave(); draw(); } });
     root.querySelector('#tags').addEventListener('click', e => {
       const b = e.target.closest('[data-tag]'); if (!b) return;
-      filt.tag = b.dataset.tag; saveFilt();
+      unfocus(); filt.tag = b.dataset.tag; saveFilt();
       root.querySelectorAll('#tags .chip').forEach(x => x.classList.toggle('on', x === b)); drawList();
     });
-    const setF = (k, v) => { filt[k] = v; saveFilt(); drawList(); };
+    const setF = (k, v) => { unfocus(); filt[k] = v; saveFilt(); drawList(); };
     root.querySelector('#onlyReady').addEventListener('change', e => setF('onlyReady', e.target.checked));
     root.querySelector('#toolsOnly').addEventListener('change', e => setF('toolsOnly', e.target.checked));
     root.querySelector('#favOnly').addEventListener('change', e => setF('fav', e.target.checked));
@@ -117,12 +126,12 @@
     root.querySelector('#sort').addEventListener('change', e => setF('sort', e.target.value));
     root.querySelector('#recQ').addEventListener('input', e => setF('q', e.target.value));
     root.querySelector('#randRec').addEventListener('click', () => {
-      const pool0 = filtered();
+      unfocus(); const pool0 = filtered();
       const ready = pool0.filter(x => !x.missing.length);
       const pool = ready.length ? ready : pool0;
       if (!pool.length) return toast('Нечего выбрать — сними фильтры');
       const pick = pool[Math.floor(Math.random() * pool.length)];
-      filt.q = pick.r.n; saveFilt(); root.querySelector('#recQ').value = pick.r.n; drawList();
+      unfocus(); filt.q = pick.r.n; saveFilt(); root.querySelector('#recQ').value = pick.r.n; drawList();
       setTimeout(() => root.querySelector('#recList details')?.setAttribute('open', ''), 0);
     });
     root.querySelector('#recList').addEventListener('click', e => {
@@ -137,6 +146,7 @@
   }
 
   function filtered() {
+    if (focus) return RECIPES.filter(r => r.n === focus).map(analyze);
     const q = (filt.q || '').trim().toLowerCase();
     return RECIPES.map(analyze)
       .filter(x => !filt.tag || x.r.tags.includes(filt.tag))
@@ -159,7 +169,9 @@
     const readyFirst = (a, b) => (a.missing.length > 0) - (b.missing.length > 0);
     list.sort((a, b) => readyFirst(a, b) || (sorters[filt.sort] || byMatch)(a, b));
     const ready = list.filter(x => !x.missing.length).length;
-    root.querySelector('#recCount').textContent = `Найдено: ${list.length} · можно приготовить сейчас: ${ready}`;
+    const cnt = root.querySelector('#recCount');
+    if (focus) cnt.innerHTML = `Показан рецепт «${esc(focus)}» по ссылке. <a href="#recipes">Показать все рецепты</a>`;
+    else cnt.textContent = `Найдено: ${list.length} · можно приготовить сейчас: ${ready}`;
     const has = i => have.has(i) || (i.includes('/') && i.split('/').some(x => have.has(x)));
     root.querySelector('#recList').innerHTML = list.length ? list.map(({ r, missing, optHave, missTools }) => `<div class="card recipe">
         <div class="row between nw"><span class="emoji">${r.e}</span>
@@ -180,5 +192,6 @@
       </div>`).join('') : '<div class="card empty"><div class="big">🤷</div>Ничего не нашлось. Отметь больше продуктов или сними фильтры.</div>';
   }
 
-  App.register({ id: 'recipes', title: 'Рецепты', icon: '🍳', render });
+  App.register({ id: 'recipes', title: 'Рецепты', icon: '🍳', render, update: render,
+    search: () => RECIPES.map(r => ({ title: r.e + ' ' + r.n, kind: 'Рецепт', path: ['recipes', r.n], words: [...r.need, ...(r.any || []).flat()].join(' ') })) });
 })();
