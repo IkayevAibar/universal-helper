@@ -113,11 +113,34 @@
   let current = null;
   function register(m) { modules.push(m); }
 
+  // Мобильная панель: 4 главных раздела + «Ещё» (остальные открываются листом снизу)
+  const BOTTOM_PRIMARY = ['home', 'money', 'todo', 'finance'];
+  const navLink = (m, label) => `<a href="#${m.id}" data-id="${m.id}"><span class="ico">${m.icon}</span><span>${esc(label)}</span></a>`;
+
   function renderNav() {
     const items = modules.filter(m => !m.hidden);
-    const html = items.map(m => `<a href="#${m.id}" data-id="${m.id}"><span class="ico">${m.icon}</span><span>${esc(m.title)}</span></a>`).join('');
-    document.getElementById('nav').innerHTML = html;
-    document.getElementById('bottomNav').innerHTML = items.map(m => `<a href="#${m.id}" data-id="${m.id}"><span class="ico">${m.icon}</span><span>${esc(m.short || m.title)}</span></a>`).join('');
+    document.getElementById('nav').innerHTML = items.map(m => navLink(m, m.title)).join('');
+    const primary = BOTTOM_PRIMARY.map(id => items.find(m => m.id === id)).filter(Boolean);
+    const rest = items.filter(m => !primary.includes(m));
+    document.getElementById('bottomNav').innerHTML = primary.map(m => navLink(m, m.short || m.title)).join('') +
+      `<button type="button" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="moreSheet"><span class="ico">☰</span><span>Ещё</span></button>`;
+    document.getElementById('moreSheet').innerHTML =
+      `<div class="more-grid">${rest.map(m => navLink(m, m.title)).join('')}</div>` +
+      `<button type="button" class="btn ghost small more-theme" data-theme-toggle>🌓 Сменить тему</button>`;
+    document.getElementById('moreBtn').addEventListener('click', () => toggleMore());
+    document.getElementById('moreBackdrop').addEventListener('click', () => toggleMore(false));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleMore(false); });
+  }
+
+  function toggleMore(open) {
+    const sheet = document.getElementById('moreSheet');
+    const btn = document.getElementById('moreBtn');
+    if (!sheet || !btn) return;
+    const show = open ?? !sheet.classList.contains('open');
+    sheet.classList.toggle('open', show);
+    document.getElementById('moreBackdrop').classList.toggle('open', show);
+    btn.setAttribute('aria-expanded', String(show));
+    if (show) { const first = sheet.querySelector('a'); if (first) first.focus(); }
   }
 
   function route() {
@@ -126,8 +149,9 @@
     if (current && current.destroy) current.destroy();
     current = m;
     document.querySelectorAll('[data-id]').forEach(a => a.classList.toggle('active', a.dataset.id === m.id));
-    const active = document.querySelector(`#bottomNav a[data-id="${m.id}"]`);
-    if (active) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+    toggleMore(false);
+    const moreBtn = document.getElementById('moreBtn');
+    if (moreBtn) moreBtn.classList.toggle('active', !document.querySelector(`#bottomNav a[data-id="${m.id}"]`));
     const view = document.getElementById('view');
     view.innerHTML = '';
     document.title = (m.id === 'home' ? '' : m.title + ' · ') + 'Мой помощник';
@@ -145,12 +169,12 @@
     applyTheme();
     renderNav();
     window.addEventListener('hashchange', route);
-    document.getElementById('themeToggle').addEventListener('click', () => {
+    document.querySelectorAll('#themeToggle, [data-theme-toggle]').forEach(b => b.addEventListener('click', () => {
       const order = ['auto', 'light', 'dark'];
       const next = order[(order.indexOf(Store.get('theme', 'auto')) + 1) % order.length];
       Store.set('theme', next); applyTheme();
       toast('Тема: ' + ({ auto: 'как в системе', light: 'светлая', dark: 'тёмная' })[next]);
-    });
+    }));
     route();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
