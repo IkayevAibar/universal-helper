@@ -290,3 +290,10 @@ canvas.chart { width: 100%; height: 220px; display: block; }
 .pw { font-family: ui-monospace, monospace; font-size: 1.15rem; word-break: break-all; background: var(--surface-2); padding: 12px; border-radius: 10px; }
 .sym .t { overflow-wrap: anywhere; }
 .stack > .card + .card { margin-top: 0; }
+
+/* Главная: на телефоне «Сегодня» идёт сразу после приветствия, на широком экране погода/курсы/совет сверху */
+.home-flow { display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 701px) { .home-info { order: -1; } }
+
+/* Рецепты: подгрузка порциями */
+.rec-more { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0 4px; }

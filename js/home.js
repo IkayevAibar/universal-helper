@@ -1,4 +1,4 @@
-/* Главная: приветствие, погода, дела на сегодня, вода, курсы, ближайшие даты и платежи */
+/* Главная: приветствие, дела на сегодня (на телефоне — первыми), погода, вода, курсы, ближайшие даты и платежи */
 (function () {
   const { Store, esc, fmt, fmtSmart, dateKey, daysBetween, humanDate, toast, fetchJSON, getRates, cross, MONTHS, WD } = U;
   const CITIES = { tashkent: ['Ташкент', 41.31, 69.28], almaty: ['Алматы', 43.24, 76.89], astana: ['Астана', 51.17, 71.45], samarkand: ['Самарканд', 39.65, 66.96], shymkent: ['Шымкент', 42.32, 69.59] };
@@ -24,12 +24,8 @@
     el.innerHTML = `
       <div class="page-head"><div class="hello">${greeting()}${name ? ', ' + esc(name) : ''} 👋</div>
         <p>${['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'][d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}</p></div>
-      <div class="grid g3">
-        <div class="card" id="weather"><h3>Погода</h3><p class="muted small">Загружаю…</p></div>
-        <div class="card" id="ratesCard"><h3>💱 Курсы</h3><p class="muted small">Загружаю…</p></div>
-        <div class="card"><h3>💡 Совет дня</h3><p>${esc(tip)}</p></div>
-      </div>
-      <div class="grid g2 mt">
+      <div class="home-flow">
+      <div class="grid g2 home-today">
         <div class="card"><div class="row between"><h2 style="margin:0">✅ Сегодня</h2><a href="#todo" class="small">Все дела →</a></div>
           <form class="quick-add mt" id="hq"><input id="hqi" placeholder="Быстро добавить: «завтра купить хлеб»"><button class="btn">＋</button></form>
           <div id="htasks" class="mt"></div></div>
@@ -37,6 +33,12 @@
           <div class="card" id="hwater"></div>
           <div class="card" id="hsoon"><h3>📅 Ближайшее</h3></div>
         </div>
+      </div>
+      <div class="grid g3 home-info">
+        <div class="card" id="weather"><h3>Погода</h3><p class="muted small">Загружаю…</p></div>
+        <div class="card" id="ratesCard"><h3>💱 Курсы</h3><p class="muted small">Загружаю…</p></div>
+        <div class="card"><h3>💡 Совет дня</h3><p>${esc(tip)}</p></div>
+      </div>
       </div>
       <h2 class="mt" style="margin-top:24px">Разделы</h2>
       <div class="grid gauto">${App.modules.filter(m => m.id !== 'home' && !m.hidden).map(m => `<a class="tile-link" href="#${m.id}"><div class="card"><div style="font-size:1.6rem">${m.icon}</div><b>${esc(m.title)}</b><div class="small muted">${esc(DESC[m.id] || '')}</div></div></a>`).join('')}</div>`;
