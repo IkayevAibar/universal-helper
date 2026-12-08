@@ -21,14 +21,27 @@
   const MN = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
   const CATS = ['🍔 Еда', '🏠 Жильё', '🚕 Транспорт', '📱 Связь', '🛍 Покупки', '🎉 Развлечения', '💊 Здоровье', '📚 Учёба', '🎁 Подарки', '💸 Другое'];
 
-  function render(el) { root = el; draw(); }
+  const TABS = [['learn', '📚 Уроки'], ['budget', '🧮 Бюджет 50/30/20'], ['compound', '🌱 Сложный процент'], ['cushion', '🛟 Подушка'], ['loan', '🏦 Кредит'], ['habit', '☕ Цена привычки'], ['goal', '🎯 Цель'], ['spend', '🧾 Расходы']];
+  // Слова, по которым вкладку найдёт общий поиск
+  const TAB_WORDS = { learn: 'уроки грамотность', budget: 'бюджет доход 50 30 20 распределить зарплату', compound: 'сложный процент депозит вклад накопления инвестиции',
+    cushion: 'подушка безопасности резерв', loan: 'кредит ипотека рассрочка займ платёж переплата', habit: 'привычка кофе сигареты траты', goal: 'цель накопить копить', spend: 'расходы учёт трат траты бюджет' };
+  let openLesson = null;
+
+  // Адрес: #finance/<вкладка>[/<номер урока>]
+  function render(el, rest = []) {
+    root = el;
+    if (rest[0] && TABS.some(t => t[0] === rest[0])) { tab = rest[0]; Store.set('fin:tab', tab); }
+    openLesson = tab === 'learn' && rest[1] != null && LESSONS[+rest[1]] ? +rest[1] : null;
+    App.setHash('finance', tab, openLesson);
+    draw();
+    if (openLesson != null) root.querySelector(`[data-lesson="${openLesson}"]`)?.scrollIntoView({ block: 'start' });
+  }
 
   function draw() {
     root.innerHTML = `<div class="page-head"><h1>📈 Финансы</h1><p>Короткие уроки, калькуляторы и простой учёт расходов.</p></div>
-      <div class="tabs" id="ftabs">${[['learn', '📚 Уроки'], ['budget', '🧮 Бюджет 50/30/20'], ['compound', '🌱 Сложный процент'], ['cushion', '🛟 Подушка'], ['loan', '🏦 Кредит'], ['habit', '☕ Цена привычки'], ['goal', '🎯 Цель'], ['spend', '🧾 Расходы']]
-        .map(([k, l]) => `<button class="tab ${tab === k ? 'active' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
+      <div class="tabs" id="ftabs">${TABS.map(([k, l]) => `<button class="tab ${tab === k ? 'active' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
       <div id="fbody"></div>`;
-    root.querySelector('#ftabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; Store.set('fin:tab', tab); draw(); } });
+    root.querySelector('#ftabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) App.go('finance', b.dataset.t); });
     ({ learn, budget, compound, cushion, loan, habit, goal, spend })[tab](root.querySelector('#fbody'));
   }
 
@@ -46,7 +59,7 @@
     const done = Store.get('fin:learned', []);
     el.innerHTML = `<div class="card mb"><div class="row between"><b>Прочитано: ${done.length} из ${LESSONS.length}</b><span class="muted small">Отмечай уроки галочкой</span></div>
       <div class="bar mt"><span style="width:${done.length / LESSONS.length * 100}%"></span></div></div>` +
-      LESSONS.map(([t, b], i) => `<details class="acc"><summary><span>${done.includes(i) ? '✅ ' : ''}${esc(t)}</span></summary><div class="acc-body">${b}
+      LESSONS.map(([t, b], i) => `<details class="acc" data-lesson="${i}" ${i === openLesson ? 'open' : ''}><summary><span>${done.includes(i) ? '✅ ' : ''}${esc(t)}</span></summary><div class="acc-body">${b}
         <label class="row small mt"><input type="checkbox" data-l="${i}" ${done.includes(i) ? 'checked' : ''}> Понял, применяю</label></div></details>`).join('');
     el.querySelectorAll('[data-l]').forEach(c => c.addEventListener('change', () => {
       const i = +c.dataset.l; const d = Store.get('fin:learned', []);
@@ -175,6 +188,10 @@
     el.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { Store.set('fin:spend', list.filter(x => x.id !== b.dataset.d)); spend(el); }));
   }
 
-  App.register({ id: 'finance', title: 'Финансы', icon: '📈', render });
+  App.register({ id: 'finance', title: 'Финансы', icon: '📈', render, update: render,
+    search: () => [
+      ...TABS.map(([k, l]) => ({ title: l, path: ['finance', k], words: TAB_WORDS[k] })),
+      ...LESSONS.map(([t, b], i) => ({ title: t.replace(/^\d+\.\s*/, ''), kind: 'Урок', path: ['finance', 'learn', i], text: b }))
+    ] });
   window.FinTips = LESSONS;
 })();

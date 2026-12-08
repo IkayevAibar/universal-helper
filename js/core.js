@@ -120,15 +120,25 @@
     document.getElementById('bottomNav').innerHTML = items.map(m => `<a href="#${m.id}" data-id="${m.id}"><span class="ico">${m.icon}</span><span>${esc(m.short || m.title)}</span></a>`).join('');
   }
 
+  // Адрес вида #раздел/вкладка/элемент — можно сохранить в закладки, «Назад» работает
+  const parseHash = () => (location.hash.slice(1) || 'home').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
+  const makeHash = parts => '#' + parts.filter(x => x != null && x !== '').map(encodeURIComponent).join('/');
+  // Перейти (новая запись в истории)
+  function go(...parts) { const h = makeHash(parts); if (h === location.hash) route(); else location.hash = h; }
+  // Поправить адрес без новой записи в истории и без перерисовки
+  function setHash(...parts) { const h = makeHash(parts); if (h !== location.hash) history.replaceState(null, '', h); }
+
   function route() {
-    const [id, ...rest] = (location.hash.slice(1) || 'home').split('/');
+    const [id, ...rest] = parseHash();
     const m = modules.find(x => x.id === id) || modules[0];
+    const view = document.getElementById('view');
+    // Тот же раздел и он умеет обновляться сам — переключаем вкладку без перерисовки всей страницы
+    if (current === m && m.update) { m.update(view, rest); return; }
     if (current && current.destroy) current.destroy();
     current = m;
     document.querySelectorAll('[data-id]').forEach(a => a.classList.toggle('active', a.dataset.id === m.id));
     const active = document.querySelector(`#bottomNav a[data-id="${m.id}"]`);
     if (active) active.scrollIntoView({ block: 'nearest', inline: 'center' });
-    const view = document.getElementById('view');
     view.innerHTML = '';
     document.title = (m.id === 'home' ? '' : m.title + ' · ') + 'Мой помощник';
     m.render(view, rest);
@@ -185,6 +195,6 @@
     labels.forEach((l, i) => { if (i % stepL === 0 || i === labels.length - 1) ctx.fillText(l, x(i), hgt - 6); });
   }
 
-  window.App = { register, start, route, modules };
+  window.App = { register, start, route, modules, go, setHash, makeHash };
   window.U = { Store, esc, uid, fmt, fmtSmart, num, dateKey, addDays, parseKey, daysBetween, humanDate, plural, toast, fetchJSON, getRates, cross, MONTHS, WD, lineChart };
 })();
