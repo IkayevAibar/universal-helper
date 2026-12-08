@@ -8,6 +8,8 @@
   let filt = Object.assign({ maxTime: 0, onlyReady: false, fav: false, q: '', tag: '', toolsOnly: true, sort: 'match' }, Store.get('rec:filter', {}));
   let favs = new Set(Store.get('rec:fav', []));
   let root;
+  const PAGE = 12; // сколько рецептов показывать за раз
+  let limit = PAGE;
 
   const collapsed = () => Store.get('rec:collapsed', window.innerWidth < 700 && have.size > 0);
   const saveHave = () => Store.set('rec:have', [...have]);
@@ -21,7 +23,7 @@
     return { r, missing, optHave, missTools };
   }
 
-  function render(el) { root = el; draw(); }
+  function render(el) { root = el; limit = PAGE; draw(); }
 
   function ingChips(items) {
     return items.map(i => `<button class="chip ${have.has(i) ? 'on' : ''}" data-i="${esc(i)}">${esc(i)}</button>`).join('');
@@ -74,14 +76,14 @@
     have.has(i) ? have.delete(i) : have.add(i);
     saveHave();
     root.querySelectorAll(`[data-i="${CSS.escape(i)}"]`).forEach(b => b.classList.toggle('on', have.has(i)));
-    drawHave(); drawList();
+    drawHave(); limit = PAGE; drawList();
   }
 
   function bind() {
     root.querySelector('#tools').addEventListener('click', e => {
       const b = e.target.closest('[data-tool]'); if (!b) return;
       const t = b.dataset.tool; myTools.has(t) ? myTools.delete(t) : myTools.add(t);
-      Store.set('rec:tools', [...myTools]); b.classList.toggle('on', myTools.has(t)); drawList();
+      Store.set('rec:tools', [...myTools]); b.classList.toggle('on', myTools.has(t)); limit = PAGE; drawList();
     });
     const onIng = e => { const b = e.target.closest('[data-i]'); if (b) toggleIng(b.dataset.i); };
     root.querySelector('#ings').addEventListener('click', onIng);
@@ -107,9 +109,9 @@
     root.querySelector('#tags').addEventListener('click', e => {
       const b = e.target.closest('[data-tag]'); if (!b) return;
       filt.tag = b.dataset.tag; saveFilt();
-      root.querySelectorAll('#tags .chip').forEach(x => x.classList.toggle('on', x === b)); drawList();
+      root.querySelectorAll('#tags .chip').forEach(x => x.classList.toggle('on', x === b)); limit = PAGE; drawList();
     });
-    const setF = (k, v) => { filt[k] = v; saveFilt(); drawList(); };
+    const setF = (k, v) => { filt[k] = v; saveFilt(); limit = PAGE; drawList(); };
     root.querySelector('#onlyReady').addEventListener('change', e => setF('onlyReady', e.target.checked));
     root.querySelector('#toolsOnly').addEventListener('change', e => setF('toolsOnly', e.target.checked));
     root.querySelector('#favOnly').addEventListener('change', e => setF('fav', e.target.checked));
@@ -122,10 +124,12 @@
       const pool = ready.length ? ready : pool0;
       if (!pool.length) return toast('Нечего выбрать — сними фильтры');
       const pick = pool[Math.floor(Math.random() * pool.length)];
-      filt.q = pick.r.n; saveFilt(); root.querySelector('#recQ').value = pick.r.n; drawList();
+      filt.q = pick.r.n; saveFilt(); root.querySelector('#recQ').value = pick.r.n; limit = PAGE; drawList();
       setTimeout(() => root.querySelector('#recList details')?.setAttribute('open', ''), 0);
     });
     root.querySelector('#recList').addEventListener('click', e => {
+      if (e.target.closest('#recMore')) { limit += PAGE; drawList(); return; }
+      if (e.target.closest('#recAll')) { limit = Infinity; drawList(); return; }
       const f = e.target.closest('[data-fav]'), s = e.target.closest('[data-shop]');
       if (f) { const n = f.dataset.fav; favs.has(n) ? favs.delete(n) : favs.add(n); Store.set('rec:fav', [...favs]); drawList(); }
       if (s && window.Todo) {
@@ -161,7 +165,7 @@
     const ready = list.filter(x => !x.missing.length).length;
     root.querySelector('#recCount').textContent = `Найдено: ${list.length} · можно приготовить сейчас: ${ready}`;
     const has = i => have.has(i) || (i.includes('/') && i.split('/').some(x => have.has(x)));
-    root.querySelector('#recList').innerHTML = list.length ? list.map(({ r, missing, optHave, missTools }) => `<div class="card recipe">
+    root.querySelector('#recList').innerHTML = list.length ? list.slice(0, limit).map(({ r, missing, optHave, missTools }) => `<div class="card recipe">
         <div class="row between nw"><span class="emoji">${r.e}</span>
           <div class="row nw"><span class="badge">⏱ ${r.t} мин</span><button class="icon-btn" data-fav="${esc(r.n)}" title="В избранное">${favs.has(r.n) ? '❤️' : '🤍'}</button></div></div>
         <h3 style="margin:0">${esc(r.n)}</h3>
@@ -177,7 +181,8 @@
         <details><summary class="small" style="cursor:pointer;color:var(--accent);font-weight:600">Как готовить</summary><ol class="recipe-steps small">${r.s.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
           ${r.ag ? `<div class="note info small mt">🌀 ${esc(r.ag)}</div>` : ''}</details>
         ${missing.length && missing.length <= 3 ? `<button class="btn ghost small" data-shop="${esc(r.n)}" style="align-self:flex-start">🛒 Недостающее → в Дела</button>` : ''}
-      </div>`).join('') : '<div class="card empty"><div class="big">🤷</div>Ничего не нашлось. Отметь больше продуктов или сними фильтры.</div>';
+      </div>`).join('') + (list.length > limit ? `<div class="rec-more"><button class="btn" id="recMore">Показать ещё ${Math.min(PAGE, list.length - limit)}</button>
+        <span class="small muted">Показано ${limit} из ${list.length} · <a href="#recipes" id="recAll" onclick="return false">показать все</a></span></div>` : '') : '<div class="card empty"><div class="big">🤷</div>Ничего не нашлось. Отметь больше продуктов или сними фильтры.</div>';
   }
 
   App.register({ id: 'recipes', title: 'Рецепты', icon: '🍳', render });
