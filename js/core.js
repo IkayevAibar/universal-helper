@@ -10,7 +10,10 @@
       } catch (e) { return structuredCloneSafe(def); }
     },
     set(key, value) {
-      try { localStorage.setItem(PREFIX + key, JSON.stringify(value)); } catch (e) { toast('Не удалось сохранить (память браузера недоступна)'); }
+      try {
+        localStorage.setItem(PREFIX + key, JSON.stringify(value));
+        if (isUserData(key)) localStorage.setItem(PREFIX + 'meta:changed', JSON.stringify(Date.now()));
+      } catch (e) { toast('Не удалось сохранить (память браузера недоступна)'); }
     },
     remove(key) { try { localStorage.removeItem(PREFIX + key); } catch (e) {} },
     exportAll() {
@@ -18,6 +21,7 @@
       try {
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
+          if (k.startsWith(PREFIX + 'meta:')) continue; // служебные отметки (когда был бэкап) не переносим
           if (k.startsWith(PREFIX)) out[k.slice(PREFIX.length)] = JSON.parse(localStorage.getItem(k));
         }
       } catch (e) {}
@@ -28,6 +32,9 @@
       try { Object.keys(localStorage).filter(k => k.startsWith(PREFIX)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     }
   };
+  // Ключи, которые не считаются «данными» для напоминания о бэкапе: кеши и состояние интерфейса
+  const NOT_DATA = /^(meta:|rates$|theme$|guide:cat$|[a-z]+:(tab|view|filter|collapsed)$)/;
+  const isUserData = key => !NOT_DATA.test(key);
   function structuredCloneSafe(v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); }
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -70,6 +77,42 @@
     if (b === 1) return one;
     return many;
   }
+
+  // Резервная копия: скачивание файла и мягкое напоминание
+  const DAY = 86400000;
+  const Backup = {
+    INTERVALS: [[7, 'раз в неделю'], [14, 'раз в 2 недели'], [30, 'раз в месяц'], [0, 'не напоминать']],
+    last() { return Store.get('meta:backup', 0); },
+    interval() { return Store.get('meta:backupEvery', 14); }, // по умолчанию раз в 2 недели
+    download() {
+      const blob = new Blob([JSON.stringify(Store.exportAll(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `pomoshnik-backup-${dateKey()}.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      Store.set('meta:backup', Date.now());
+      Store.remove('meta:snooze');
+    },
+    snooze(days = 3) { Store.set('meta:snooze', Date.now() + days * DAY); },
+    // «3 дня назад», «сегодня», «ещё ни разу»
+    lastText() {
+      const ts = Backup.last();
+      if (!ts) return 'ещё ни разу';
+      const days = daysBetween(dateKey(new Date(ts)), dateKey());
+      if (days <= 0) return 'сегодня';
+      if (days === 1) return 'вчера';
+      return `${days} ${plural(days, 'день', 'дня', 'дней')} назад`;
+    },
+    // Напоминаем, только если есть несохранённые изменения и подошёл срок
+    isDue(now = Date.now()) {
+      const every = Backup.interval();
+      if (!every) return false;
+      if (Store.get('meta:snooze', 0) > now) return false;
+      const changed = Store.get('meta:changed', 0), last = Backup.last();
+      if (!changed || changed <= last) return false;
+      // Ни разу не сохраняли: ждём неделю с первого запуска, чтобы не пугать новичка
+      const from = last || Store.get('meta:since', now);
+      return now - from >= (last ? every : 7) * DAY;
+    }
+  };
 
   let toastTimer;
   function toast(msg) {
@@ -142,6 +185,9 @@
   }
 
   function start() {
+    if (!Store.get('meta:since', 0)) Store.set('meta:since', Date.now());
+    // Данные из прошлых версий сайта, когда изменения ещё не отслеживались
+    if (!Store.get('meta:changed', 0) && Object.keys(Store.exportAll()).some(isUserData)) Store.set('meta:changed', Date.now());
     applyTheme();
     renderNav();
     window.addEventListener('hashchange', route);
@@ -186,5 +232,5 @@
   }
 
   window.App = { register, start, route, modules };
-  window.U = { Store, esc, uid, fmt, fmtSmart, num, dateKey, addDays, parseKey, daysBetween, humanDate, plural, toast, fetchJSON, getRates, cross, MONTHS, WD, lineChart };
+  window.U = { Store, esc, uid, fmt, fmtSmart, num, dateKey, addDays, parseKey, daysBetween, humanDate, plural, toast, Backup, fetchJSON, getRates, cross, MONTHS, WD, lineChart };
 })();

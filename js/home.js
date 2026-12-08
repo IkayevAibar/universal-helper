@@ -1,6 +1,6 @@
 /* Главная: приветствие, погода, дела на сегодня, вода, курсы, ближайшие даты и платежи */
 (function () {
-  const { Store, esc, fmt, fmtSmart, dateKey, daysBetween, humanDate, toast, fetchJSON, getRates, cross, MONTHS, WD } = U;
+  const { Store, Backup, esc, fmt, fmtSmart, dateKey, daysBetween, humanDate, toast, fetchJSON, getRates, cross, MONTHS, WD } = U;
   const CITIES = { tashkent: ['Ташкент', 41.31, 69.28], almaty: ['Алматы', 43.24, 76.89], astana: ['Астана', 51.17, 71.45], samarkand: ['Самарканд', 39.65, 66.96], shymkent: ['Шымкент', 42.32, 69.59] };
   const WMO = { 0: ['☀️', 'Ясно'], 1: ['🌤', 'Почти ясно'], 2: ['⛅', 'Переменная облачность'], 3: ['☁️', 'Пасмурно'], 45: ['🌫', 'Туман'], 48: ['🌫', 'Туман'], 51: ['🌦', 'Морось'], 53: ['🌦', 'Морось'], 55: ['🌦', 'Морось'],
     61: ['🌧', 'Дождь'], 63: ['🌧', 'Дождь'], 65: ['🌧', 'Сильный дождь'], 71: ['🌨', 'Снег'], 73: ['🌨', 'Снег'], 75: ['❄️', 'Сильный снег'], 80: ['🌦', 'Ливень'], 81: ['🌧', 'Ливень'], 82: ['⛈', 'Сильный ливень'], 95: ['⛈', 'Гроза'], 96: ['⛈', 'Гроза с градом'], 99: ['⛈', 'Гроза с градом'] };
@@ -24,6 +24,7 @@
     el.innerHTML = `
       <div class="page-head"><div class="hello">${greeting()}${name ? ', ' + esc(name) : ''} 👋</div>
         <p>${['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'][d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}</p></div>
+      <div id="backupNote"></div>
       <div class="grid g3">
         <div class="card" id="weather"><h3>Погода</h3><p class="muted small">Загружаю…</p></div>
         <div class="card" id="ratesCard"><h3>💱 Курсы</h3><p class="muted small">Загружаю…</p></div>
@@ -41,6 +42,7 @@
       <h2 class="mt" style="margin-top:24px">Разделы</h2>
       <div class="grid gauto">${App.modules.filter(m => m.id !== 'home' && !m.hidden).map(m => `<a class="tile-link" href="#${m.id}"><div class="card"><div style="font-size:1.6rem">${m.icon}</div><b>${esc(m.title)}</b><div class="small muted">${esc(DESC[m.id] || '')}</div></div></a>`).join('')}</div>`;
 
+    drawBackup(el);
     drawTasks(el);
     drawWater(el);
     drawSoon(el);
@@ -54,6 +56,18 @@
   }
 
   const DESC = { money: 'Через что выгоднее перевести деньги', todo: 'Дела для ленивых', jobs: 'Подбор вакансий и трекер откликов', finance: 'Уроки и калькуляторы', recipes: 'Что приготовить из того, что есть', guide: 'Стирка, пятна, кухня, аптечка', extras: 'Привычки, вода, платежи, таймеры', settings: 'Тема, бэкап данных' };
+
+  // Мягкое напоминание о резервной копии (только если есть несохранённые изменения)
+  function drawBackup(el) {
+    const box = el.querySelector('#backupNote');
+    if (!Backup.isDue()) { box.innerHTML = ''; return; }
+    const last = Backup.last();
+    box.innerHTML = `<div class="notice" role="status"><span class="notice-ico">💾</span>
+      <div class="grow"><b>Пора сохранить копию данных</b><div class="small muted">${last ? 'Последняя копия — ' + Backup.lastText() + '.' : 'Копии ещё не было.'} Данные хранятся только в этом браузере.</div></div>
+      <div class="row nw"><button class="btn small" id="bNow">Скачать</button><button class="btn ghost small" id="bLater">Позже</button></div></div>`;
+    box.querySelector('#bNow').addEventListener('click', () => { Backup.download(); toast('Копия скачана 💾'); drawBackup(el); });
+    box.querySelector('#bLater').addEventListener('click', () => { Backup.snooze(3); toast('Напомню через 3 дня'); drawBackup(el); });
+  }
 
   function drawTasks(el) {
     const box = el.querySelector('#htasks');
